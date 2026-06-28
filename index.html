@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YAMA-NET — Intelligence Grid Portal</title>
+  
+  <!-- CDNs for styling & icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-fullscreen@1.0.2/dist/leaflet.fullscreen.css">
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- CDNs for interactive components -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+  <script src="https://unpkg.com/leaflet-fullscreen@1.0.2/dist/Leaflet.fullscreen.js"></script>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+
+  <!-- ========================================== -->
+  <!-- LOGIN PAGE (VISIBLE BY DEFAULT)            -->
+  <!-- ========================================== -->
+  <div id="login-screen" class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-logo">
+          <i class="fa-solid fa-shield-halved"></i> <span>YAMA-NET</span>
+        </div>
+        <div class="login-subtitle">National Security Intelligence Grid</div>
+      </div>
+
+      <!-- Security ready indicator -->
+      <div id="auth-init-banner" style="background:rgba(0,194,212,0.08); border:1px solid rgba(0,194,212,0.25); border-radius:4px; padding:8px 12px; margin-bottom:12px; font-size:11px; color:var(--text-secondary); display:flex; align-items:center; gap:8px;">
+        <i class="fa-solid fa-circle-notch fa-spin" style="color:var(--accent-cyan);"></i>
+        <span>Initialising secure authentication module (PBKDF2)…</span>
+      </div>
+      
+      <div id="login-error" class="login-badge-info"></div>
+      
+      <form id="login-form" onsubmit="return false;">
+        <div class="form-group">
+          <label class="form-label" for="login-badge">Agency Badge ID</label>
+          <input type="text" id="login-badge" class="form-input" placeholder="e.g. MH-CID-00123" required autocomplete="username">
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label" for="login-password">Credential Password</label>
+          <input type="password" id="login-password" class="form-input" placeholder="••••••••••••" required autocomplete="current-password">
+        </div>
+        
+        <div class="form-group mfa-group" id="mfa-section">
+          <label class="form-label" for="login-mfa">MFA Verification Code</label>
+          <input type="text" id="login-mfa" class="form-input" placeholder="6-Digit OTP" maxlength="6" autocomplete="one-time-code" inputmode="numeric">
+        </div>
+        
+        <button type="submit" id="submit-login-btn" class="login-btn" disabled>VALIDATE IDENTITY</button>
+      </form>
+
+      <div style="text-align:center; margin-top:10px;">
+        <a href="#" id="forgot-password-link" style="font-size:11px; color:var(--accent-cyan); text-decoration:none;">
+          Forgot password / Reset credentials
+        </a>
+      </div>
+
+      <div class="quick-login-divider">
+        <span>— Quick Access (Demo) —</span>
+      </div>
+
+      <div class="quick-login-grid">
+        <button class="quick-login-btn" data-badge="MH-CID-00123" data-name="ACP Kavita Sharma" data-role="SENIOR_ANALYST" disabled>
+          <i class="fa-solid fa-user-shield"></i>
+          <div>
+            <div class="ql-name">ACP Kavita Sharma</div>
+            <div class="ql-role">Senior Analyst · MH-CID</div>
+          </div>
+        </button>
+        <button class="quick-login-btn" data-badge="NCB-OPS-00789" data-name="Insp. Rajan Mehta" data-role="NARCOTICS_ANALYST" disabled>
+          <i class="fa-solid fa-pills"></i>
+          <div>
+            <div class="ql-name">Insp. Rajan Mehta</div>
+            <div class="ql-role">Narcotics Analyst · NCB</div>
+          </div>
+        </button>
+        <button class="quick-login-btn" data-badge="NCC-OPS-00001" data-name="DC Priya Nair" data-role="NCC_OPERATOR" disabled>
+          <i class="fa-solid fa-satellite-dish"></i>
+          <div>
+            <div class="ql-name">DC Priya Nair</div>
+            <div class="ql-role">NCC Operator · Delhi</div>
+          </div>
+        </button>
+        <button class="quick-login-btn" data-badge="SYS-ADMIN-00001" data-name="YAMA Tech Admin" data-role="NATIONAL_ADMIN" disabled>
+          <i class="fa-solid fa-terminal"></i>
+          <div>
+            <div class="ql-name">YAMA Tech Admin</div>
+            <div class="ql-role">National Admin · PMO</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="login-footer">
+        RESTRICTED AREA — Indian Law Enforcement Use Only
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MAIN APPLICATION SHELL (HIDDEN BY DEFAULT) -->
+  <!-- ========================================== -->
+  <div id="app-shell" class="app-shell" style="display: none;">
+    
+    <!-- Top Action Bar -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <div class="app-title-logo">
+          <i class="fa-solid fa-shield-halved text-primary"></i> YAMA-<span>NET</span>
+        </div>
+        <div class="classification-badge">SECRET // NOFORN</div>
+      </div>
+      
+      <div class="nav-center">
+        <div class="global-search-container">
+          <i class="fa-solid fa-magnifying-glass search-icon-nav"></i>
+          <input type="text" id="global-search" class="global-search-input" placeholder="Quick search entities, cases, or routes... (Ctrl+K)">
+          <div id="search-suggestions" class="search-suggestions"></div>
+        </div>
+      </div>
+      
+      <div class="nav-right">
+        <!-- Quick Dark/Light Toggle -->
+        <div class="theme-toggle-container" id="quick-theme-toggle">
+          <i class="fa-solid fa-moon theme-toggle-icon" id="quick-theme-icon"></i>
+        </div>
+        <!-- Theme Customization Button -->
+        <div class="theme-customization-container" id="theme-trigger">
+          <i class="fa-solid fa-palette theme-icon"></i>
+        </div>
+        
+        <!-- Notification Bell -->
+        <div class="alert-bell-container" id="alert-bell">
+          <i class="fa-regular fa-bell bell-icon"></i>
+          <div class="alert-bell-badge" id="bell-count">0</div>
+        </div>
+        
+        <!-- Divider -->
+        <div style="width: 1px; height: 24px; background: var(--border-subtle)"></div>
+        
+        <!-- User Profile widget -->
+        <div class="user-profile-widget" id="user-menu-trigger">
+          <div class="user-avatar-initial" id="user-avatar-char">K</div>
+          <div class="user-details-nav">
+            <div class="name" id="user-display-name">ACP Kavita Sharma</div>
+            <div class="agency" id="user-display-agency">MH-CID</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Theme Customization Popup -->
+      <div id="theme-customization-popup" class="theme-popup" style="display: none;">
+        <h4 style="margin: 0 0 12px 0; color: var(--text-primary); font-size: 13px; font-weight: 700;">🎨 Theme Customization</h4>
+        
+        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+          <button id="theme-dark-btn" class="btn-yama" style="flex: 1; font-size: 11px;">🌙 Dark</button>
+          <button id="theme-light-btn" class="btn-yama" style="flex: 1; font-size: 11px;">☀️ Light</button>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <div class="theme-label">Primary Background</div>
+          <div class="color-picker-row">
+            <input type="color" id="theme-bg-primary" class="color-input" value="#0d1117">
+            <input type="text" id="theme-bg-primary-text" class="color-text-input" value="#0d1117">
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <div class="theme-label">Surface Background</div>
+          <div class="color-picker-row">
+            <input type="color" id="theme-bg-surface" class="color-input" value="#161b22">
+            <input type="text" id="theme-bg-surface-text" class="color-text-input" value="#161b22">
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <div class="theme-label">Primary Text</div>
+          <div class="color-picker-row">
+            <input type="color" id="theme-text-primary" class="color-input" value="#e2e8f0">
+            <input type="text" id="theme-text-primary-text" class="color-text-input" value="#e2e8f0">
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <div class="theme-label">Accent Cyan</div>
+          <div class="color-picker-row">
+            <input type="color" id="theme-accent-cyan" class="color-input" value="#00c2d4">
+            <input type="text" id="theme-accent-cyan-text" class="color-text-input" value="#00c2d4">
+          </div>
+        </div>
+        
+        <div style="margin-bottom: 12px;">
+          <div class="theme-label">Accent Blue</div>
+          <div class="color-picker-row">
+            <input type="color" id="theme-accent-blue" class="color-input" value="#3b82f6">
+            <input type="text" id="theme-accent-blue-text" class="color-text-input" value="#3b82f6">
+          </div>
+        </div>
+        
+        <div style="display: flex; gap: 8px; margin-top: 16px;">
+          <button id="theme-reset-btn" class="btn-yama" style="flex: 1; font-size: 11px;">Reset Default</button>
+          <button id="theme-apply-btn" class="btn-yama primary" style="flex: 1; font-size: 11px;">Apply</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <aside class="side-nav">
+      <div class="nav-section-title">Operations</div>
+      <a class="nav-link active" data-view="ncc">
+        <i class="fa-solid fa-chart-line"></i> National Overview
+      </a>
+      <a class="nav-link" data-view="map">
+        <i class="fa-solid fa-earth-asia"></i> Intelligence Map
+      </a>
+      
+      <div class="nav-section-title">Knowledge Grid</div>
+      <a class="nav-link" data-view="entity">
+        <i class="fa-solid fa-user-shield"></i> Entity Profiles
+      </a>
+      <a class="nav-link" data-view="network">
+        <i class="fa-solid fa-circle-nodes"></i> CKG Network
+      </a>
+      <a class="nav-link" data-view="narcotics">
+        <i class="fa-solid fa-truck-ramp-box"></i> Narcotics Grid
+      </a>
+
+      <div class="nav-section-title">AI Analysis</div>
+      <a class="nav-link" data-view="ai">
+        <i class="fa-solid fa-brain"></i> Threat Radar / KDE
+      </a>
+      
+      <div class="nav-section-title">Investigate</div>
+      <a class="nav-link" data-view="cases">
+        <i class="fa-solid fa-briefcase"></i> Cases Workspace
+      </a>
+
+      <div class="nav-section-title">System</div>
+      <a class="nav-link" data-view="admin" id="nav-admin">
+        <i class="fa-solid fa-shield-halved"></i> Admin Console
+      </a>
+
+      <div class="logout-nav-container">
+        <a class="nav-link" id="logout-btn">
+          <i class="fa-solid fa-right-from-bracket"></i> Lock Session
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Content viewport -->
+    <main class="main-content">
+
+      <!-- View 1: National Command Center (NCC) Overview -->
+      <div id="view-ncc" class="app-view active">
+        <div class="ncc-grid">
+          <!-- Banner -->
+          <div class="ncc-banner-strip">
+            <div class="ncc-threat-container">
+              <div class="threat-banner-label">Active National Grid Alert Status:</div>
+              <div class="threat-banner-status">
+                <div class="threat-pulse-ring"></div> CRITICAL SEVERITY ESCALATION
+              </div>
+            </div>
+            <div class="meta-data-banner" style="font-size: 11px; color: var(--text-secondary)">
+              Operational Scope: <span style="color: var(--accent-cyan)">MULTI-STATE FUSION ACTIVATED</span>
+            </div>
+          </div>
+
+          <!-- Left Pane (Alert Feed) -->
+          <div class="ncc-left-pane">
+            <div class="pane-header">
+              <span class="pane-title"><i class="fa-solid fa-circle-exclamation text-error"></i> Threat Alert Ingest Feed</span>
+              <span style="font-size: 10px; color: var(--accent-cyan); font-weight: 700">WEB-STREAMING</span>
+            </div>
+            <div class="alert-feed" id="alert-feed-list">
+              <!-- Dynamically populated alert cards -->
+            </div>
+          </div>
+
+          <!-- Center Pane (Map Quick View) -->
+          <div class="ncc-center-map">
+            <div class="map-layers-toggle">
+              <div class="map-layer-row">
+                <input type="checkbox" id="layer-incidents" checked>
+                <label for="layer-incidents"><span style="color: var(--risk-critical)">●</span> Active Incidents</label>
+              </div>
+              <div class="map-layer-row">
+                <input type="checkbox" id="layer-entities" checked>
+                <label for="layer-entities"><span style="color: var(--risk-medium)">●</span> Tracked Entities</label>
+              </div>
+              <div class="map-layer-row">
+                <input type="checkbox" id="layer-zones" checked>
+                <label for="layer-zones"><span style="color: rgba(239,68,68,0.5)">■</span> Threat Zones</label>
+              </div>
+              <div class="map-layer-row">
+                <input type="checkbox" id="layer-routes" checked>
+                <label for="layer-routes"><span style="color: #8b5cf6">▬</span> Narcotics Routes</label>
+              </div>
+            </div>
+            <div id="map-container-ncc" style="width: 100%; height: 100%;"></div>
+          </div>
+
+          <!-- Right Pane (Status stats) -->
+          <div class="ncc-right-pane">
+            <div class="card-yama">
+              <div class="metric-widget">
+                <div>
+                  <div class="metric-label">National Crime Index</div>
+                  <div class="metric-value" style="color: var(--risk-high)">764 / 1000</div>
+                </div>
+                <i class="fa-solid fa-triangle-exclamation" style="font-size: 32px; color: var(--risk-high)"></i>
+              </div>
+            </div>
+            
+            <div class="card-yama">
+              <div class="metric-widget">
+                <div>
+                  <div class="metric-label">Active Investigations</div>
+                  <div class="metric-value" style="color: var(--accent-cyan)">14 Active</div>
+                </div>
+                <i class="fa-solid fa-folder-open" style="font-size: 32px; color: var(--accent-cyan)"></i>
+              </div>
+            </div>
+
+            <div class="card-yama" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+              <div class="pane-title" style="margin-bottom: var(--space-2)">Incidents by Region</div>
+              <div style="flex: 1; overflow-y: auto;" id="ncc-region-stats">
+                <!-- region list -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 2: Intelligence Map (LIFE) -->
+      <div id="view-map" class="app-view">
+        <div style="width: 100%; height: calc(100vh - 120px); position: relative; border-radius: var(--radius-md); overflow: hidden;">
+          <div class="map-layers-toggle">
+            <div class="pane-title" style="margin-bottom: 8px; font-size: 10px;">MAP FILTERS</div>
+            <div class="map-layer-row">
+              <input type="checkbox" id="life-incidents" checked>
+              <label for="life-incidents"><span style="color: var(--risk-critical)">●</span> Incident Reports</label>
+            </div>
+            <div class="map-layer-row">
+              <input type="checkbox" id="life-entities" checked>
+              <label for="life-entities"><span style="color: var(--risk-medium)">●</span> Suspect Pings</label>
+            </div>
+            <div class="map-layer-row">
+              <input type="checkbox" id="life-zones" checked>
+              <label for="life-zones"><span style="color: rgba(239,68,68,0.5)">■</span> Threat Polygons</label>
+            </div>
+            <div class="map-layer-row">
+              <input type="checkbox" id="life-routes" checked>
+              <label for="life-routes"><span style="color: #8b5cf6">▬</span> Traffic Channels</label>
+            </div>
+            <div class="map-layer-row">
+              <input type="checkbox" id="life-demo-zones" checked>
+              <label for="life-demo-zones"><span style="color: #ef4444">📍</span> Demo Zones & Markers</label>
+            </div>
+          </div>
+          <div id="map-container-life" style="width: 100%; height: 100%;"></div>
+        </div>
+      </div>
+
+      <!-- View 3: Entity Profiles -->
+      <div id="view-entity" class="app-view">
+        <div class="search-view-layout">
+          <!-- Left side list -->
+          <div class="entity-list-panel">
+            <div class="pane-header">
+              <span class="pane-title">Target Registry</span>
+              <button class="btn-yama primary" id="create-entity-trigger"><i class="fa-solid fa-plus"></i> NEW</button>
+            </div>
+            <div class="entity-list-scroll" id="entity-registry-list">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Right side details -->
+          <div class="profile-panel-container" id="profile-details-view">
+            <!-- Dynamically populated profile headers and tabs -->
+            <div style="display: flex; align-items: center; justify-content: center; height: 100%; flex-direction: column; color: var(--text-secondary)">
+              <i class="fa-solid fa-user-shield" style="font-size: 48px; margin-bottom: 12px; color: var(--border-default)"></i>
+              <span>Select an entity from the registry to view their Digital Twin profile</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 4: CKG Network Analysis -->
+      <div id="view-network" class="app-view">
+        <div class="network-canvas-container">
+          <!-- Toolbar -->
+          <div class="graph-toolbar">
+            <div>
+              <label class="info-label" style="display: block; margin-bottom: 2px;">Focus Entity</label>
+              <select id="graph-focus-select" class="toolbar-select" style="width: 150px;"></select>
+            </div>
+            <div>
+              <label class="info-label" style="display: block; margin-bottom: 2px;">Depth Hops</label>
+              <select id="graph-hops-select" class="toolbar-select">
+                <option value="1">1 Hop</option>
+                <option value="2" selected>2 Hops</option>
+                <option value="3">3 Hops</option>
+                <option value="4">4 Hops</option>
+              </select>
+            </div>
+            <div>
+              <button class="btn-yama secondary" id="add-relationship-trigger"><i class="fa-solid fa-link"></i> Add Relationship</button>
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="graph-legend">
+            <div class="legend-item"><div class="legend-circle" style="background: #1e7bdb;"></div> Person</div>
+            <div class="legend-item"><div class="legend-circle" style="background: #dc2626;"></div> Organization</div>
+            <div class="legend-item"><div class="legend-circle" style="background: #00c2d4;"></div> Location</div>
+            <div class="legend-item"><div class="legend-circle" style="background: #8b5cf6;"></div> Asset</div>
+          </div>
+
+          <!-- Canvas SVG -->
+          <svg id="graph-canvas"></svg>
+
+          <!-- Graph Detail Side drawer -->
+          <div class="graph-side-panel" id="graph-mini-panel">
+            <!-- Dynamically populated mini details -->
+          </div>
+        </div>
+      </div>
+
+      <!-- View 5: Narcotics Intelligence Grid -->
+      <div id="view-narcotics" class="app-view">
+        <div class="view-header">
+          <div>
+            <div class="view-title">Narcotics Intelligence Grid (NIG)</div>
+            <div class="view-subtitle">Consignment routing, supply chain mapping, and financial flow analysis</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- Seizure Map -->
+          <div class="card-yama" style="grid-column: 1 / 8; height: 350px; overflow: hidden; position: relative;">
+            <div class="pane-title" style="margin-bottom: 12px;">Active Route Maps</div>
+            <div id="map-container-narcotics" style="width: 100%; height: calc(100% - 30px); border-radius: var(--radius-sm);"></div>
+          </div>
+
+          <!-- Supply Chain Nodes -->
+          <div class="card-yama" style="grid-column: 8 / -1; display: flex; flex-direction: column;">
+            <div class="pane-title">Primary Supply Chain Flow</div>
+            <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;" id="narcotics-flow-canvas">
+              <!-- dynamic supply chain -->
+            </div>
+          </div>
+
+          <!-- Financial hawala flow logs -->
+          <div class="card-yama" style="grid-column: 1 / 13;">
+            <div class="pane-title" style="margin-bottom: 12px;"><i class="fa-solid fa-money-bill-transfer text-error"></i> Financial Obfuscation Nodes (Hawala)</div>
+            <div class="info-field-grid" id="hawala-flow-logs">
+              <!-- dynamic list -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 6: AI Predictive Modules -->
+      <div id="view-ai" class="app-view">
+        <div class="view-header">
+          <div>
+            <div class="view-title">AI Predictive Analytics Hub</div>
+            <div class="view-subtitle">Kingpin Discovery Engine and Threat Radar geographic forecasts</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- KDE Card -->
+          <div class="card-yama" style="grid-column: 1 / 13;">
+            <div class="pane-title" style="margin-bottom: var(--space-3)"><i class="fa-solid fa-crown text-primary"></i> Kingpin Discovery Engine (Rankings)</div>
+            <table class="kde-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Suspect Name</th>
+                  <th>Affiliated Syndicate</th>
+                  <th>PageRank Score</th>
+                  <th>Evidence Chain Count</th>
+                  <th>Confidence Level</th>
+                </tr>
+              </thead>
+              <tbody id="kde-ranking-table">
+                <!-- dynamic rows -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Radar Cards -->
+          <div class="card-yama" style="grid-column: 1 / 13; margin-top: var(--space-4);">
+            <div class="pane-title" style="margin-bottom: var(--space-3)"><i class="fa-solid fa-radar text-error"></i> Threat Radar (48-Hour Projections)</div>
+            <div class="card-grid" id="threat-radar-cards">
+              <!-- dynamic threat radar cards -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 7: Cases Workspace -->
+      <div id="view-cases" class="app-view">
+        <div class="view-header">
+          <div>
+            <div class="view-title">Investigations Cases Workspace</div>
+            <div class="view-subtitle">Case dossiers, chronological note archives, and secure file vaults</div>
+          </div>
+          <button class="btn-yama primary" id="create-case-trigger"><i class="fa-solid fa-folder-plus"></i> NEW CASE</button>
+        </div>
+
+        <div class="cases-dashboard">
+          <!-- Cases List Left Panel -->
+          <div class="card-yama" style="grid-column: 1 / 5; display: flex; flex-direction: column; height: calc(100vh - 220px); overflow: hidden;">
+            <div class="pane-title" style="margin-bottom: var(--space-3)">Active Investigation Log</div>
+            <div style="flex: 1; overflow-y: auto;" id="cases-registry-list">
+              <!-- dynamic cases -->
+            </div>
+          </div>
+
+          <!-- Case Details Right Panel -->
+          <div class="card-yama" style="grid-column: 5 / -1; display: flex; flex-direction: column; height: calc(100vh - 220px); overflow: hidden;" id="case-details-view">
+            <!-- dynamic case info -->
+          </div>
+        </div>
+      </div>
+
+      <!-- View 8: Admin Console -->
+      <div id="view-admin" class="app-view">
+        <div class="view-header">
+          <div>
+            <div class="view-title">System Admin Console</div>
+            <div class="view-subtitle">Health monitors, user directories, and immutable security audit chains</div>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- Health status indicators -->
+          <div class="card-yama" style="grid-column: 1 / 13; margin-bottom: var(--space-4);">
+            <div class="pane-title" style="margin-bottom: var(--space-3)">System Services Status</div>
+            <div class="system-health-grid" id="admin-health-grid">
+              <!-- status pills -->
+            </div>
+          </div>
+
+          <!-- Audits table -->
+          <div class="card-yama" style="grid-column: 1 / 13;">
+            <div class="pane-title" style="margin-bottom: var(--space-3)">Security Audit log (TAMPER-EVIDENT HASH CHAINS)</div>
+            <div style="overflow-x: auto;">
+              <table class="kde-table" style="font-size: 11px;">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Resource ID</th>
+                    <th>Outcome</th>
+                    <th>Integrity Hash</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-table">
+                  <!-- dynamic audit logs -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Slide-out AI Intelligence Copilot Panel -->
+    <div id="copilot-drawer" class="copilot-sidebar-drawer">
+      <div class="copilot-header">
+        <h3><i class="fa-solid fa-robot"></i> YAMA Intelligence Copilot</h3>
+        <button class="modal-close" id="close-copilot-trigger">&times;</button>
+      </div>
+      
+      <div class="copilot-chat-history" id="copilot-messages">
+        <!-- Chat history -->
+        <div class="chat-bubble agent">
+          Greetings ACP Sharma. I am the YAMA-NET Intelligence Copilot. How can I assist you with your investigations today?
+          <div class="copilot-citations">Scope: <strong>National Security / Narcotics</strong></div>
+        </div>
+      </div>
+      
+      <div class="copilot-suggestions" id="copilot-suggestions-chips">
+        <!-- suggested chips -->
+        <div class="suggestion-chip">Search associations for Vikram Desai</div>
+        <div class="suggestion-chip">Check target Rajan Mehta risk breakdown</div>
+        <div class="suggestion-chip">Summarize Operation Silent Hawk dossier</div>
+      </div>
+      
+      <div class="copilot-input-area">
+        <input type="text" id="copilot-input" class="copilot-input-box" placeholder="Ask in English or Hindi...">
+        <button class="copilot-send-btn" id="copilot-send"><i class="fa-solid fa-paper-plane"></i></button>
+      </div>
+    </div>
+
+    <!-- Status Bar Footer -->
+    <footer class="status-bar">
+      <div class="status-left">
+        <div class="status-indicator">
+          <div class="status-dot"></div> System Status: OPERATIONAL
+        </div>
+        <div>Scope: <strong id="user-role-bar">SENIOR_ANALYST</strong></div>
+      </div>
+      <div class="status-right">
+        <div class="status-indicator">
+          <div class="status-dot syncing" id="sync-dot"></div> <span id="sync-text">LIVE LINK CONNECTED</span>
+        </div>
+        <div id="session-countdown" class="monospace" style="font-size:10px; color:var(--text-tertiary);"></div>
+        <div>MHA Node ID: <strong class="monospace">YAMA-DL-MHA-01</strong></div>
+      </div>
+    </footer>
+
+    <!-- Session Expired Banner -->
+    <div id="session-expired-banner" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; align-items:center; justify-content:center; flex-direction:column; gap:16px;">
+      <div style="background:var(--bg-surface-1); border:1px solid var(--risk-critical); border-radius:var(--radius-lg); padding:32px 40px; text-align:center; max-width:400px;">
+        <i class="fa-solid fa-lock" style="font-size:32px; color:var(--risk-critical); margin-bottom:12px;"></i>
+        <h3 style="font-family:'Outfit',sans-serif; font-size:18px; margin-bottom:8px;">Session Expired</h3>
+        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:20px; line-height:1.5;">
+          Your session has expired due to inactivity or reaching the 8-hour session limit.<br>
+          Please re-authenticate to continue.
+        </p>
+        <button onclick="location.reload()" class="btn-yama primary" style="width:100%; height:42px; font-size:14px;">
+          <i class="fa-solid fa-right-to-bracket"></i> RE-AUTHENTICATE
+        </button>
+      </div>
+    </div>
+    
+    <!-- Floating trigger for Copilot -->
+    <button id="copilot-toggle-btn" style="position: fixed; bottom: 40px; right: 20px; width: 48px; height: 48px; border-radius: 50%; background: var(--accent-cyan); color: var(--bg-canvas); border: none; font-size: 20px; cursor: pointer; box-shadow: 0 4px 15px rgba(0, 194, 212, 0.4); display: flex; align-items: center; justify-content: center; z-index: 9;"><i class="fa-solid fa-comment-dots"></i></button>
+
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODALS AND PANEL POPUPS                   -->
+  <!-- ========================================== -->
+  
+  <!-- Alert details modal -->
+  <div class="modal-overlay" id="modal-alert-detail">
+    <div class="modal-content">
+      <div class="modal-header">
+        <span>SECURITY GRID ALERT REPORT</span>
+        <button class="modal-close" id="close-alert-modal">&times;</button>
+      </div>
+      <div class="info-field-grid" id="alert-modal-body">
+        <!-- populated dynamically -->
+      </div>
+      <div style="margin-top: var(--space-4); display: flex; gap: var(--space-3); justify-content: flex-end;">
+        <button class="btn-yama secondary" id="modal-alert-escalate">ESCALATE CASE</button>
+        <button class="btn-yama primary" id="modal-alert-acknowledge">ACKNOWLEDGE ALERT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escalate case details modal -->
+  <div class="modal-overlay" id="modal-alert-escalate-overlay">
+    <div class="modal-content" style="width: 400px;">
+      <div class="modal-header">
+        <span>ESCALATE ALERTLOG REPORT</span>
+        <button class="modal-close" id="close-escalate-modal">&times;</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="escalate-target">Target Officer / Agency</label>
+        <select id="escalate-target" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <!-- dynamic users -->
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="escalate-note">Escalation Justification</label>
+        <textarea id="escalate-note" class="form-input" style="height: 100px; padding-top: var(--space-2);" placeholder="Enter notes..."></textarea>
+      </div>
+      <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+        <button class="btn-yama primary" id="escalate-submit-btn">DISPATCH ESCALATION</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add relationship modal -->
+  <div class="modal-overlay" id="modal-add-relationship">
+    <div class="modal-content" style="width: 440px;">
+      <div class="modal-header">
+        <span>ESTABLISH GRAPH RELATIONSHIP</span>
+        <button class="modal-close" id="close-rel-modal">&times;</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rel-source">Source Entity</label>
+        <select id="rel-source" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rel-target">Target Entity</label>
+        <select id="rel-target" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rel-type">Relationship Type</label>
+        <select id="rel-type" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <option value="ASSOCIATES_WITH">ASSOCIATES_WITH (Person ↔ Person)</option>
+          <option value="MEMBER_OF">MEMBER_OF (Person → Org)</option>
+          <option value="LEADS">LEADS (Person → Org)</option>
+          <option value="CONTROLS">CONTROLS (Person/Org → Asset)</option>
+          <option value="OPERATES_IN">OPERATES_IN (Person/Org → Location)</option>
+          <option value="FUNDS">FUNDS (Financial Flow)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rel-nature">Relationship Nature / Evidence</label>
+        <input type="text" id="rel-nature" class="form-input" placeholder="e.g. Commercial import associate / FIR 102">
+      </div>
+      <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+        <button class="btn-yama primary" id="rel-submit-btn">COMMIT RELATIONSHIP</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Entity Modal -->
+  <div class="modal-overlay" id="modal-create-entity">
+    <div class="modal-content" style="width: 480px;">
+      <div class="modal-header">
+        <span>REGISTER NEW INTELLIGENCE TARGET</span>
+        <button class="modal-close" id="close-entity-modal">&times;</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ent-name">Canonical Name</label>
+        <input type="text" id="ent-name" class="form-input" required placeholder="e.g. Sardar Baldev Singh">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ent-type">Entity Type</label>
+        <select id="ent-type" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <option value="PERSON">PERSON</option>
+          <option value="ORGANIZATION">ORGANIZATION</option>
+          <option value="LOCATION">LOCATION</option>
+          <option value="ASSET">ASSET</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ent-state">State Code</label>
+        <select id="ent-state" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <option value="MH">MH - Maharashtra</option>
+          <option value="DL">DL - Delhi</option>
+          <option value="UP">UP - Uttar Pradesh</option>
+          <option value="PB">PB - Punjab</option>
+          <option value="MZ">MZ - Mizoram</option>
+          <option value="KA">KA - Karnataka</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="ent-class">Classification</label>
+        <select id="ent-class" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+          <option value="SECRET">SECRET</option>
+          <option value="TOP_SECRET">TOP SECRET</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+        <button class="btn-yama primary" id="ent-submit-btn">REGISTER ENTITY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Case Modal -->
+  <div class="modal-overlay" id="modal-create-case">
+    <div class="modal-content" style="width: 480px;">
+      <div class="modal-header">
+        <span>INITIATE NEW INVESTIGATION CASE</span>
+        <button class="modal-close" id="close-case-modal">&times;</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="case-name-input">Case Title / Operation Codename</label>
+        <input type="text" id="case-name-input" class="form-input" required placeholder="e.g. Operation Golden Corridor">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="case-type-input">Case Type</label>
+        <select id="case-type-input" class="form-input" style="height: 38px; background: var(--bg-surface-2); color: var(--text-primary);">
+          <option value="ORGANIZED_CRIME">ORGANIZED CRIME</option>
+          <option value="NARCOTICS">NARCOTICS TRAFFICKING</option>
+          <option value="FINANCIAL">FINANCIAL CRIMES / HAWALA</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="case-desc-input">Operational Description</label>
+        <textarea id="case-desc-input" class="form-input" style="height: 80px; padding-top: var(--space-2);" placeholder="Enter background information..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="case-auth-input">Legal Authority / Enabling Statutes</label>
+        <input type="text" id="case-auth-input" class="form-input" placeholder="e.g. NDPS Act Section 21 & MCOCA">
+      </div>
+      <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+        <button class="btn-yama primary" id="case-submit-btn">OPEN INVESTIGATION</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Javascript Modules Application Loading -->
+  <script type="module" src="js/app.js"></script>
+
+  <!-- Password Reset Modal (shown from login page) -->
+  <div class="modal-overlay" id="modal-password-reset" style="z-index: 200;">
+    <div class="modal-content" style="width: 460px;">
+      <div class="modal-header">
+        <span><i class="fa-solid fa-key"></i> CREDENTIAL RESET REQUEST</span>
+        <button class="modal-close" id="close-reset-modal">&times;</button>
+      </div>
+
+      <!-- Step 1: Request reset -->
+      <div id="reset-step-1">
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:var(--space-4); line-height:1.5;">
+          Enter your Badge ID and registered government email. A time-limited reset token will be issued (expires in <strong>15 minutes</strong>).
+        </p>
+        <div class="form-group">
+          <label class="form-label" for="reset-badge">Agency Badge ID</label>
+          <input type="text" id="reset-badge" class="form-input" placeholder="e.g. MH-CID-00123" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reset-email">Registered Gov Email</label>
+          <input type="email" id="reset-email" class="form-input" placeholder="officer@agency.gov.in" autocomplete="email">
+        </div>
+        <div id="reset-step1-msg" style="font-size:11px; padding:8px; border-radius:4px; display:none; margin-bottom:12px;"></div>
+        <div style="display:flex; gap:var(--space-3); justify-content:flex-end;">
+          <button class="btn-yama primary" id="reset-request-btn">REQUEST RESET TOKEN</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Enter token + new password -->
+      <div id="reset-step-2" style="display:none;">
+        <p style="font-size:12px; color:var(--text-secondary); margin-bottom:var(--space-4); line-height:1.5;">
+          Enter the reset token from your email, then set your new password.
+        </p>
+        <div class="form-group">
+          <label class="form-label" for="reset-token-input">Reset Token</label>
+          <input type="text" id="reset-token-input" class="form-input monospace" placeholder="Paste token here…" style="font-size:11px;">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reset-new-password">New Password</label>
+          <input type="password" id="reset-new-password" class="form-input" placeholder="Min 14 chars, upper, lower, digit, special" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reset-confirm-password">Confirm New Password</label>
+          <input type="password" id="reset-confirm-password" class="form-input" placeholder="Re-enter new password" autocomplete="new-password">
+        </div>
+        <!-- Password strength meter -->
+        <div style="margin-bottom:12px;">
+          <div style="font-size:10px; color:var(--text-secondary); margin-bottom:4px;">PASSWORD STRENGTH</div>
+          <div style="height:4px; background:var(--bg-surface-3); border-radius:2px; overflow:hidden;">
+            <div id="password-strength-bar" style="height:100%; width:0%; transition:width 0.3s, background 0.3s; border-radius:2px;"></div>
+          </div>
+          <div id="password-strength-label" style="font-size:10px; margin-top:4px; color:var(--text-tertiary);"></div>
+        </div>
+        <div id="reset-step2-msg" style="font-size:11px; padding:8px; border-radius:4px; display:none; margin-bottom:12px;"></div>
+        <div style="display:flex; gap:var(--space-3); justify-content:flex-end;">
+          <button class="btn-yama secondary" id="reset-back-btn">BACK</button>
+          <button class="btn-yama primary" id="reset-confirm-btn">SET NEW PASSWORD</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
